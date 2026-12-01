@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>초등 1학년 수학 아케이드 월드</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua (귀엽고 가독성 좋은 초등 눈높이 폰트) & Fredoka -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap" rel="stylesheet">
+    <style>
+        /* 기본 스타일 및 태블릿 터치 최적화 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+        input, textarea, select {
+            user-select: text !important;
+            -webkit-user-select: text !important;
+        }
+        body {
+            font-family: 'Jua', 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef3c7 50%, #fce7f3 100%);
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+        }
+        .num-font {
+            font-family: 'Fredoka', 'Jua', sans-serif;
+        }
+        /* 아케이드 입체 버튼 효과 */
+        .arcade-btn {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+        }
+        .arcade-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+        }
+        .arcade-btn-selected {
+            transform: translateY(2px);
+            box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25), 0 0 0 4px #f59e0b;
+        }
+        /* 흔들림 애니메이션 (오답/경고 시) */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        /* 둥실둥실 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+        /* 팝업 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 캔버스 반응형 컨테이너 */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 1.25rem;
+        }
+        /* 스크롤바 숨김 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center text-slate-800">
+
+    <!-- ==================== 1. 메인 홈 화면 ==================== -->
+    <div id="home-screen" class="w-full h-full max-w-5xl mx-auto p-3 sm:p-5 flex flex-col justify-between overflow-y-auto no-scrollbar">
+        <!-- 헤더 -->
+        <header class="flex items-center justify-between bg-white/90 backdrop-blur-md px-4 py-2.5 rounded-3xl shadow-md border-2 border-sky-200 gap-2">
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <span class="text-3xl sm:text-4xl animate-float">🚀</span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-3xl text-sky-600 tracking-wide leading-tight">초등 1학년 수학 아케이드</h1>
+                        <span id="home-cloud-dot" class="hidden sm:inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 border border-emerald-300 text-xs px-2 py-0.5 rounded-full">
+                            ☁️ 실시간 랭킹 연결됨
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-sm text-slate-500">신나는 게임으로 덧셈·뺄셈 왕이 되어보자!</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="openAdminLoginModal()" class="arcade-btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2.5 rounded-2xl text-xs sm:text-sm border-2 border-slate-300 flex items-center gap-1" title="선생님 전용 랭킹 확인">
+                    <span>🔒</span><span class="hidden sm:inline">선생님(관리자) 모드</span><span class="sm:hidden">관리자</span>
+                </button>
+                <button id="sound-toggle-home" onclick="SoundManager.toggle()" class="arcade-btn bg-amber-100 hover:bg-amber-200 text-amber-700 p-2.5 sm:p-3 rounded-2xl text-xl sm:text-2xl border-2 border-amber-300" title="소리 켜기/끄기">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- 학생 이름 입력 바 (출석체크) -->
+        <section id="student-name-section" class="my-2 bg-white/95 backdrop-blur-md px-4 py-3 rounded-3xl shadow-md border-2 border-amber-300 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2">
+                <span class="bg-amber-500 text-white text-xs sm:text-sm px-2.5 py-1 rounded-full shrink-0">출석체크</span>
+                <label for="student-name-input" class="text-base sm:text-lg text-slate-700 shrink-0">내 이름 :</label>
+                <input
+                    id="student-name-input"
+                    type="text"
+                    maxlength="15"
+                    placeholder="예: 1번 김민준 (이름을 적어주세요)"
+                    oninput="handleNameInput(this.value)"
+                    class="w-full sm:w-64 md:w-80 bg-amber-50/70 border-2 border-amber-300 focus:border-sky-500 focus:bg-white rounded-2xl px-3.5 py-2 text-base sm:text-lg text-slate-800 outline-none transition-colors"
+                />
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-2">
+                <span id="name-warning-msg" class="hidden text-xs sm:text-sm text-rose-600 font-bold animate-bounce">
+                    ✏️ 먼저 위 칸에 내 이름을 적어주세요!
+                </span>
+                <button onclick="clearStudentName()" class="arcade-btn bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-2 rounded-xl text-xs sm:text-sm border border-slate-300 shrink-0">
+                    🔄 다른 친구로 바꾸기
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 1: 학습 주제 선택 -->
+        <section class="my-1.5">
+            <div class="flex items-center gap-2 mb-2 px-1">
+                <span class="bg-sky-500 text-white text-xs sm:text-base px-3 py-0.5 rounded-full">1단계</span>
+                <h2 class="text-base sm:text-xl text-slate-700">공부할 수학 주제를 골라주세요!</h2>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5" id="topic-buttons">
+                <button onclick="selectTopic('single_add')" data-topic="single_add" class="topic-btn arcade-btn bg-white hover:bg-sky-50 p-2.5 sm:p-3 rounded-2xl border-2 border-sky-200 flex flex-col items-center text-center">
+                    <span class="text-2xl sm:text-3xl mb-1">🍎</span>
+                    <span class="text-sm sm:text-base text-slate-800 leading-tight">한 자릿수 덧셈</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">예: 4 + 5</span>
+                </button>
+                <button onclick="selectTopic('double_single_add')" data-topic="double_single_add" class="topic-btn arcade-btn bg-white hover:bg-sky-50 p-2.5 sm:p-3 rounded-2xl border-2 border-sky-200 flex flex-col items-center text-center">
+                    <span class="text-2xl sm:text-3xl mb-1">🍇</span>
+                    <span class="text-sm sm:text-base text-slate-800 leading-tight">두 자릿수+한 자릿수</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">예: 13 + 4</span>
+                </button>
+                <button onclick="selectTopic('make_ten')" data-topic="make_ten" class="topic-btn arcade-btn bg-white hover:bg-sky-50 p-2.5 sm:p-3 rounded-2xl border-2 border-sky-200 flex flex-col items-center text-center">
+                    <span class="text-2xl sm:text-3xl mb-1">🔟</span>
+                    <span class="text-sm sm:text-base text-slate-800 leading-tight">10 가르기·모으기</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">예: 6 + [?] = 10</span>
+                </button>
+                <button onclick="selectTopic('ten_add_sub')" data-topic="ten_add_sub" class="topic-btn arcade-btn bg-white hover:bg-sky-50 p-2.5 sm:p-3 rounded-2xl border-2 border-sky-200 flex flex-col items-center text-center">
+                    <span class="text-2xl sm:text-3xl mb-1">🍭</span>
+                    <span class="text-sm sm:text-base text-slate-800 leading-tight">10 이용 덧셈·뺄셈</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">예: 10+4, 15-5</span>
+                </button>
+                <button onclick="selectTopic('all_mix')" data-topic="all_mix" class="topic-btn arcade-btn bg-gradient-to-br from-amber-50 to-orange-100 hover:from-amber-100 p-2.5 sm:p-3 rounded-2xl border-2 border-amber-300 col-span-2 sm:col-span-1 flex flex-col items-center text-center">
+                    <span class="text-2xl sm:text-3xl mb-1">🌈</span>
+                    <span class="text-sm sm:text-base text-orange-700 leading-tight">전체 종합 도전</span>
+                    <span class="text-[11px] text-orange-500 mt-0.5">모든 문제 골고루!</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 2: 난이도 선택 -->
+        <section class="my-1.5">
+            <div class="flex items-center gap-2 mb-2 px-1">
+                <span class="bg-emerald-500 text-white text-xs sm:text-base px-3 py-0.5 rounded-full">2단계</span>
+                <h2 class="text-base sm:text-xl text-slate-700">난이도를 골라주세요!</h2>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-3" id="difficulty-buttons">
+                <button onclick="selectDifficulty('easy')" data-diff="easy" class="diff-btn arcade-btn bg-emerald-100 hover:bg-emerald-200 text-emerald-800 p-2.5 sm:p-3 rounded-2xl border-2 border-emerald-300 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
+                    <span class="text-xl sm:text-2xl">🌱</span>
+                    <div class="text-center sm:text-left">
+                        <div class="text-base sm:text-xl leading-tight">쉬움 (120초)</div>
+                        <div class="text-[11px] sm:text-xs text-emerald-600">받아올림 없는 기초</div>
+                    </div>
+                </button>
+                <button onclick="selectDifficulty('normal')" data-diff="normal" class="diff-btn arcade-btn bg-sky-100 hover:bg-sky-200 text-sky-800 p-2.5 sm:p-3 rounded-2xl border-2 border-sky-300 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
+                    <span class="text-xl sm:text-2xl">🌿</span>
+                    <div class="text-center sm:text-left">
+                        <div class="text-base sm:text-xl leading-tight">보통 (90초)</div>
+                        <div class="text-[11px] sm:text-xs text-sky-600">알맞은 속도와 문제</div>
+                    </div>
+                </button>
+                <button onclick="selectDifficulty('hard')" data-diff="hard" class="diff-btn arcade-btn bg-rose-100 hover:bg-rose-200 text-rose-800 p-2.5 sm:p-3 rounded-2xl border-2 border-rose-300 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
+                    <span class="text-xl sm:text-2xl">🔥</span>
+                    <div class="text-center sm:text-left">
+                        <div class="text-base sm:text-xl leading-tight">어려움 (60초)</div>
+                        <div class="text-[11px] sm:text-xs text-rose-600">받아올림·내림 도전!</div>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 3: 게임 모드 선택 및 바로 시작 -->
+        <section class="my-1.5">
+            <div class="flex items-center gap-2 mb-2 px-1">
+                <span class="bg-rose-500 text-white text-xs sm:text-base px-3 py-0.5 rounded-full">3단계</span>
+                <h2 class="text-base sm:text-xl text-slate-700">게임 모드를 누르면 바로 시작해요!</h2>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+                <!-- 우주 비행기 슈팅 -->
+                <button onclick="startGame('shooter')" class="arcade-btn bg-gradient-to-b from-indigo-500 to-blue-600 text-white p-3.5 sm:p-4 rounded-3xl border-b-4 border-indigo-800 flex sm:flex-col items-center justify-between sm:justify-center gap-3 text-left sm:text-center group">
+                    <div class="bg-white/20 p-2.5 sm:p-3 rounded-2xl text-3xl sm:text-5xl group-hover:scale-110 transition-transform">🚀</div>
+                    <div class="flex-1">
+                        <div class="text-lg sm:text-2xl text-yellow-300">비행기 슈팅</div>
+                        <div class="text-xs sm:text-sm text-indigo-100 mt-0.5 sm:mt-1">정답 운석을 조준해서<br class="hidden sm:inline"> 미사일로 펑! 쏘아 맞혀요</div>
+                    </div>
+                    <span class="bg-yellow-400 text-indigo-900 px-3 py-1 rounded-full text-xs sm:text-sm font-bold shrink-0">출발 ▶</span>
+                </button>
+
+                <!-- 숫자 블록 테트리스 -->
+                <button onclick="startGame('tetris')" class="arcade-btn bg-gradient-to-b from-purple-500 to-fuchsia-600 text-white p-3.5 sm:p-4 rounded-3xl border-b-4 border-purple-800 flex sm:flex-col items-center justify-between sm:justify-center gap-3 text-left sm:text-center group">
+                    <div class="bg-white/20 p-2.5 sm:p-3 rounded-2xl text-3xl sm:text-5xl group-hover:scale-110 transition-transform">🧱</div>
+                    <div class="flex-1">
+                        <div class="text-lg sm:text-2xl text-yellow-300">숫자 블록 테트리스</div>
+                        <div class="text-xs sm:text-sm text-purple-100 mt-0.5 sm:mt-1">내려오는 문제 블록의<br class="hidden sm:inline"> 정답을 눌러 줄을 없애요</div>
+                    </div>
+                    <span class="bg-yellow-400 text-purple-900 px-3 py-1 rounded-full text-xs sm:text-sm font-bold shrink-0">출발 ▶</span>
+                </button>
+
+                <!-- 수학 팩맨 미로 -->
+                <button onclick="startGame('pacman')" class="arcade-btn bg-gradient-to-b from-amber-400 to-orange-500 text-white p-3.5 sm:p-4 rounded-3xl border-b-4 border-orange-700 flex sm:flex-col items-center justify-between sm:justify-center gap-3 text-left sm:text-center group">
+                    <div class="bg-white/20 p-2.5 sm:p-3 rounded-2xl text-3xl sm:text-5xl group-hover:scale-110 transition-transform">🟡</div>
+                    <div class="flex-1">
+                        <div class="text-lg sm:text-2xl text-white drop-shadow">수학 팩맨 미로</div>
+                        <div class="text-xs sm:text-sm text-amber-50 mt-0.5 sm:mt-1">유령을 피해 미로 속의<br class="hidden sm:inline"> 정답 숫자 구슬을 냠냠!</div>
+                    </div>
+                    <span class="bg-white text-orange-600 px-3 py-1 rounded-full text-xs sm:text-sm font-bold shrink-0">출발 ▶</span>
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- ==================== 2. 게임 플레이 화면 ==================== -->
+    <div id="game-screen" class="hidden w-full h-full max-w-5xl mx-auto p-2 sm:p-4 flex flex-col justify-between">
+        <!-- 상단 상태바 (HUD) -->
+        <div class="bg-white/95 backdrop-blur px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-md border-2 border-slate-200 flex items-center justify-between gap-2 z-10">
+            <!-- 홈 버튼 & 소리 버튼 & 학생 이름 배지 -->
+            <div class="flex items-center gap-1.5">
+                <button onclick="confirmExitToHome()" class="arcade-btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-2 rounded-xl text-sm sm:text-base border border-slate-300 flex items-center gap-1">
+                    <span>🏠</span><span class="hidden md:inline">나가기</span>
+                </button>
+                <button id="sound-toggle-game" onclick="SoundManager.toggle()" class="arcade-btn bg-amber-100 text-amber-700 p-2 rounded-xl text-lg border border-amber-300">
+                    🔊
+                </button>
+                <div class="bg-sky-100 border border-sky-300 text-sky-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold truncate max-w-[95px] sm:max-w-[150px]">
+                    🧑‍🎓 <span id="hud-student-name">학생</span>
+                </div>
+            </div>
+
+            <!-- 타이머 프로그레스 바 -->
+            <div class="flex-1 max-w-xs sm:max-w-md mx-2">
+                <div class="flex justify-between text-xs sm:text-sm mb-0.5 px-1">
+                    <span class="text-slate-500">남은 시간</span>
+                    <span id="timer-text" class="text-sky-600 font-bold num-font">90초</span>
+                </div>
+                <div class="w-full h-3.5 sm:h-4 bg-slate-200 rounded-full overflow-hidden p-0.5 border border-slate-300">
+                    <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-500 rounded-full transition-all duration-200" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- 점수 & 하트(라이프) -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <div id="lives-display" class="text-lg sm:text-2xl tracking-tighter" title="남은 기회">❤️❤️❤️</div>
+                <div class="bg-amber-100 border-2 border-amber-300 px-3 py-1 rounded-xl text-right">
+                    <div class="text-[10px] sm:text-xs text-amber-700 leading-none">점수</div>
+                    <div id="score-display" class="text-base sm:text-xl text-amber-600 font-bold num-font leading-tight">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 현재 문제 배너 (모든 모드 공통 대형 문제 표시) -->
+        <div id="question-banner" class="my-1.5 sm:my-2 bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white py-2 px-4 sm:py-3 rounded-2xl shadow-lg border-2 border-white flex items-center justify-center gap-3 relative overflow-hidden">
+            <span id="topic-badge" class="bg-white/25 text-xs sm:text-sm px-2.5 py-1 rounded-full">한 자릿수 덧셈</span>
+            <div id="question-text" class="text-3xl sm:text-5xl font-bold tracking-wider num-font drop-shadow-md">
+                3 + 4 = ?
+            </div>
+            <!-- 콤보 배지 -->
+            <div id="combo-badge" class="hidden absolute right-3 bg-yellow-400 text-indigo-900 text-xs sm:text-sm px-2.5 py-1 rounded-full font-bold animate-bounce">
+                🔥 2연속!
+            </div>
+        </div>
+
+        <!-- 메인 게임 캔버스 영역 -->
+        <div id="canvas-wrapper" class="relative flex-1 w-full bg-slate-900 rounded-3xl shadow-inner border-4 border-white overflow-hidden">
+            <canvas id="game-canvas"></canvas>
+
+            <!-- 게임 내 피드백 오버레이 (정답 O / 오답 X) -->
+            <div id="feedback-overlay" class="pointer-events-none hidden absolute inset-0 flex items-center justify-center z-20">
+                <div id="feedback-icon" class="text-8xl sm:text-9xl drop-shadow-2xl animate-pop">⭕</div>
+            </div>
+
+            <!-- 나가기 확인 모달 -->
+            <div id="exit-modal" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center z-30 p-4">
+                <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-sky-200 animate-pop">
+                    <div class="text-5xl mb-3">🤔</div>
+                    <h3 class="text-2xl text-slate-800 mb-2">게임을 그만할까요?</h3>
+                    <p class="text-slate-500 mb-6">지금 나가면 현재 점수가 사라져요!</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="closeExitModal()" class="arcade-btn bg-sky-500 text-white py-3 rounded-2xl text-lg">계속 할래요</button>
+                        <button onclick="exitToHome()" class="arcade-btn bg-slate-200 text-slate-700 py-3 rounded-2xl text-lg">그만할래요</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 터치 컨트롤 패널 (게임 모드별로 동적 전환) -->
+        <div id="controls-area" class="mt-2 sm:mt-3">
+            <!-- 모드 A & B: 4지선다 대형 정답 터치 버튼 (비행기 슈팅 & 블록 테트리스용) -->
+            <div id="choice-controls" class="grid grid-cols-4 gap-2 sm:gap-4">
+                <!-- JS로 4개의 큰 버튼 생성 -->
+            </div>
+
+            <!-- 모드 C: 팩맨 방향키 + 스와이프 안내 (팩맨 미로용) -->
+            <div id="pacman-controls" class="hidden flex items-center justify-between bg-white/90 p-2 sm:p-3 rounded-2xl border-2 border-amber-300 shadow">
+                <div class="text-xs sm:text-sm text-slate-600 pl-2">
+                    <span class="text-amber-600 font-bold">💡 조작법:</span><br>
+                    화면을 <span class="underline">문지르거나(스와이프)</span><br>
+                    오른쪽 방향 버튼을 누르세요!
+                </div>
+                <!-- 십자 방향패드 (태블릿 엄지 터치 최적화) -->
+                <div class="grid grid-cols-3 gap-1.5 w-44 sm:w-52">
+                    <div></div>
+                    <button onpointerdown="setPacmanDir(0, -1)" class="arcade-btn bg-amber-400 active:bg-amber-500 text-white h-12 sm:h-14 rounded-xl text-2xl flex items-center justify-center shadow">▲</button>
+                    <div></div>
+                    <button onpointerdown="setPacmanDir(-1, 0)" class="arcade-btn bg-amber-400 active:bg-amber-500 text-white h-12 sm:h-14 rounded-xl text-2xl flex items-center justify-center shadow">◀</button>
+                    <button onpointerdown="setPacmanDir(0, 1)" class="arcade-btn bg-amber-400 active:bg-amber-500 text-white h-12 sm:h-14 rounded-xl text-2xl flex items-center justify-center shadow">▼</button>
+                    <button onpointerdown="setPacmanDir(1, 0)" class="arcade-btn bg-amber-400 active:bg-amber-500 text-white h-12 sm:h-14 rounded-xl text-2xl flex items-center justify-center shadow">▶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. 결과 및 오답 노트 화면 ==================== -->
+    <div id="result-screen" class="hidden w-full h-full max-w-3xl mx-auto p-3 sm:p-6 flex flex-col justify-center">
+        <div class="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-8 shadow-2xl border-4 border-amber-300 flex flex-col max-h-full overflow-hidden animate-pop">
+            <div class="text-center">
+                <div class="inline-block bg-sky-100 text-sky-700 border border-sky-300 px-4 py-1 rounded-full text-sm sm:text-base mb-1">
+                    🧑‍🎓 <span id="result-student-name" class="font-bold">학생</span> 어린이의 도전 결과!
+                </div>
+                <div id="result-stars" class="text-5xl sm:text-6xl mb-1 tracking-widest">⭐⭐⭐</div>
+                <h2 id="result-title" class="text-2xl sm:text-4xl text-sky-600 mb-1">참 잘했어요! 대단해요!</h2>
+                <p id="result-subtitle" class="text-sm sm:text-base text-slate-500 mb-3">수학 실력이 쑥쑥 자랐어요!</p>
+            </div>
+
+            <!-- 점수 요약 카드 -->
+            <div class="grid grid-cols-3 gap-3 bg-sky-50 p-4 rounded-2xl border-2 border-sky-100 mb-2 text-center">
+                <div>
+                    <div class="text-xs sm:text-sm text-slate-500">최종 점수</div>
+                    <div id="final-score" class="text-2xl sm:text-3xl text-amber-500 font-bold num-font">0</div>
+                </div>
+                <div class="border-x border-sky-200">
+                    <div class="text-xs sm:text-sm text-slate-500">맞힌 문제</div>
+                    <div id="final-correct" class="text-2xl sm:text-3xl text-emerald-600 font-bold num-font">0개</div>
+                </div>
+                <div>
+                    <div class="text-xs sm:text-sm text-slate-500">최고 연속</div>
+                    <div id="final-combo" class="text-2xl sm:text-3xl text-rose-500 font-bold num-font">0회</div>
+                </div>
+            </div>
+
+            <!-- 클라우드 전송 상태 알림 배지 -->
+            <div id="cloud-submit-banner" class="hidden mb-3 py-1.5 px-3 rounded-xl text-center text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">
+                ☁️ 선생님 랭킹 보드에 점수가 전송되었어요!
+            </div>
+
+            <!-- 오답 노트 영역 -->
+            <div class="flex-1 overflow-y-auto no-scrollbar mb-4 bg-rose-50/70 rounded-2xl p-3 sm:p-4 border-2 border-rose-100">
+                <h3 class="text-base sm:text-lg text-rose-600 mb-2 flex items-center gap-1.5">
+                    <span>📝</span> <span>다시 한 번 살펴볼까요? (오답 노트)</span>
+                </h3>
+                <div id="wrong-notes-list" class="space-y-2">
+                    <!-- JS로 오답 목록 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 하단 버튼 -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button onclick="goHomeFromResult()" class="arcade-btn bg-slate-200 hover:bg-slate-300 text-slate-700 py-3.5 rounded-2xl text-lg sm:text-xl">
+                    🏠 다른 게임 고르기
+                </button>
+                <button onclick="restartCurrentGame()" class="arcade-btn bg-gradient-to-r from-sky-500 to-indigo-500 text-white py-3.5 rounded-2xl text-lg sm:text-xl">
+                    🔄 한 번 더 하기!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. 선생님(관리자) 비밀번호 입력 모달 ==================== -->
+    <div id="admin-login-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center z-40 p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-slate-300 animate-pop">
+            <div class="text-5xl mb-2">🔐</div>
+            <h3 class="text-2xl text-slate-800 mb-1">선생님(관리자) 확인</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-4">학생들의 점수 랭킹을 보려면 비밀번호를 입력하세요.</p>
+            <input
+                id="admin-password-input"
+                type="password"
+                placeholder="비밀번호 입력 (기본: admin)"
+                onkeydown="if(event.key==='Enter') verifyAdminPassword()"
+                class="w-full bg-slate-100 border-2 border-slate-300 focus:border-sky-500 focus:bg-white rounded-2xl px-4 py-3 text-center text-lg text-slate-800 outline-none mb-2 num-font"
+            />
+            <p id="admin-login-error" class="hidden text-xs text-rose-500 font-bold mb-3">❌ 비밀번호가 맞지 않아요. 다시 확인해주세요!</p>
+            <div class="grid grid-cols-2 gap-3 mt-3">
+                <button onclick="closeAdminLoginModal()" class="arcade-btn bg-slate-200 text-slate-700 py-3 rounded-2xl text-base">닫기</button>
+                <button onclick="verifyAdminPassword()" class="arcade-btn bg-sky-500 text-white py-3 rounded-2xl text-base">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. 선생님(관리자) 전용 랭킹 대시보드 모달 ==================== -->
+    <div id="admin-dashboard-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-5">
+        <div class="bg-white rounded-3xl w-full max-w-5xl h-[92dvh] flex flex-col shadow-2xl border-4 border-sky-300 overflow-hidden animate-pop">
+            <!-- 대시보드 상단 헤더 -->
+            <div class="bg-gradient-to-r from-slate-800 to-sky-900 text-white px-4 py-3 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl sm:text-3xl">🏆</span>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl leading-tight">학급 수학 아케이드 랭킹 & 학습 현황</h2>
+                        <p class="text-xs text-sky-200">선생님 전용 관리자 대시보드 (구글 시트 실시간 동기화)</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportRankingCSV()" class="arcade-btn bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1">
+                        <span>📥</span><span>엑셀(CSV) 저장</span>
+                    </button>
+                    <button onclick="togglePasswordChangeBox()" class="arcade-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-xl text-xs sm:text-sm">
+                        🔑 비번변경
+                    </button>
+                    <button onclick="closeAdminDashboard()" class="arcade-btn bg-rose-500 hover:bg-rose-600 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm">
+                        ✕ 닫기
+                    </button>
+                </div>
+            </div>
+
+            <!-- ☁️ 구글 스프레드시트 실시간 연동 상태 및 새로고침 바 -->
+            <div class="bg-sky-50 border-b border-sky-200 px-3 py-2.5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs sm:text-sm font-bold text-sky-900">☁️ 구글 시트 실시간 연동:</span>
+                    <span id="cloud-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">
+                        🟢 클라우드 연결 준비됨
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 flex-1 lg:justify-end">
+                    <input
+                        id="gas-url-input"
+                        type="text"
+                        placeholder="https://script.google.com/macros/s/.../exec"
+                        class="w-full sm:w-80 md:w-96 bg-white border border-sky-300 focus:border-sky-500 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-700 outline-none num-font"
+                    />
+                    <button onclick="saveGasUrlAndSync()" class="arcade-btn bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm shrink-0">
+                        URL 저장
+                    </button>
+                    <button id="cloud-refresh-btn" onclick="syncFromCloud(true)" class="arcade-btn bg-white hover:bg-sky-100 text-sky-700 border border-sky-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm shrink-0">
+                        🔄 지금 새로고침
+                    </button>
+                </div>
+            </div>
+
+            <!-- 비밀번호 변경 바 (토글) -->
+            <div id="password-change-box" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm text-amber-800 font-bold">🔑 새 관리자 비밀번호 설정:</span>
+                <div class="flex items-center gap-2">
+                    <input id="new-admin-pw-input" type="text" placeholder="새 비밀번호 입력" class="bg-white border border-amber-300 rounded-xl px-3 py-1.5 text-sm outline-none num-font" />
+                    <button onclick="saveNewAdminPassword()" class="bg-amber-500 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm">저장</button>
+                    <button onclick="resetAdminPasswordDefault()" class="bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl text-xs">admin 초기화</button>
+                </div>
+            </div>
+
+            <!-- 요약 통계 카드 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 sm:px-6 sm:pt-4 bg-slate-50 border-b border-slate-200">
+                <div class="bg-white p-3 rounded-2xl border border-slate-200 text-center">
+                    <div class="text-xs text-slate-500">참여 학생 수</div>
+                    <div id="stat-total-students" class="text-xl sm:text-2xl text-sky-600 font-bold num-font">0명</div>
+                </div>
+                <div class="bg-white p-3 rounded-2xl border border-slate-200 text-center">
+                    <div class="text-xs text-slate-500">총 플레이 횟수</div>
+                    <div id="stat-total-plays" class="text-xl sm:text-2xl text-indigo-600 font-bold num-font">0회</div>
+                </div>
+                <div class="bg-white p-3 rounded-2xl border border-slate-200 text-center">
+                    <div class="text-xs text-slate-500">학급 평균 정확도</div>
+                    <div id="stat-avg-accuracy" class="text-xl sm:text-2xl text-emerald-600 font-bold num-font">0%</div>
+                </div>
+                <div class="bg-white p-3 rounded-2xl border border-slate-200 text-center">
+                    <div class="text-xs text-slate-500">최고 기록 왕</div>
+                    <div id="stat-top-student" class="text-base sm:text-xl text-amber-500 font-bold truncate">-</div>
+                </div>
+            </div>
+
+            <!-- 탭 & 필터 바 -->
+            <div class="px-3 py-2.5 sm:px-6 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <!-- 보기 탭 -->
+                <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                    <button onclick="setAdminTab('all_rank')" data-tab="all_rank" class="admin-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm bg-sky-500 text-white">전체 점수 랭킹</button>
+                    <button onclick="setAdminTab('student_best')" data-tab="student_best" class="admin-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600">학생별 최고 기록</button>
+                    <button onclick="setAdminTab('recent')" data-tab="recent" class="admin-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600">최근 플레이 순</button>
+                </div>
+
+                <!-- 게임 / 주제 필터 -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <select id="filter-game" onchange="renderAdminTable()" class="bg-slate-100 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-slate-700 outline-none">
+                        <option value="all">🎮 모든 게임</option>
+                        <option value="shooter">🚀 비행기 슈팅</option>
+                        <option value="tetris">🧱 숫자 테트리스</option>
+                        <option value="pacman">🟡 수학 팩맨</option>
+                    </select>
+                    <select id="filter-topic" onchange="renderAdminTable()" class="bg-slate-100 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-slate-700 outline-none">
+                        <option value="all">📚 모든 학습 주제</option>
+                        <option value="single_add">🍎 한 자릿수 덧셈</option>
+                        <option value="double_single_add">🍇 두 자릿수 + 한 자릿수</option>
+                        <option value="make_ten">🔟 10 가르기·모으기</option>
+                        <option value="ten_add_sub">🍭 10 이용 덧셈·뺄셈</option>
+                        <option value="all_mix">🌈 전체 종합 도전</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 랭킹 테이블 본문 -->
+            <div class="flex-1 overflow-y-auto p-3 sm:px-6 bg-slate-50/60">
+                <div class="overflow-x-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-xs sm:text-sm border-b border-slate-200">
+                                <th class="py-2.5 px-3 text-center w-16">순위</th>
+                                <th class="py-2.5 px-3">학생 이름</th>
+                                <th class="py-2.5 px-3">게임 / 주제</th>
+                                <th class="py-2.5 px-3 text-center">난이도</th>
+                                <th class="py-2.5 px-3 text-right">점수</th>
+                                <th class="py-2.5 px-3 text-center">정답(정확도)</th>
+                                <th class="py-2.5 px-3 hidden md:table-cell">플레이 시각</th>
+                                <th class="py-2.5 px-2 text-center w-12">삭제</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-ranking-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <!-- JS로 동적 렌더링 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 대시보드 하단 전체 초기화 영역 -->
+            <div class="px-4 py-2.5 sm:px-6 bg-white border-t border-slate-200 flex items-center justify-between">
+                <span id="admin-status-toast" class="text-xs sm:text-sm text-emerald-600 font-bold"></span>
+                <div id="reset-confirm-area">
+                    <button onclick="askResetAllRecords()" class="text-xs sm:text-sm text-rose-500 hover:text-rose-700 underline px-2 py-1">
+                        🗑️ 전체 학생 기록 초기화
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * 0. 선생님 구글 스프레드시트 Apps Script 웹 앱 기본 연결 주소
+ * ============================================================================
+ */
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbydZXdrp3QBZJZgJFCzrZuElD7SSZth39-K_aS4jjOlxdrUEcqqsfdgmhgVjCAapopaAg/exec";
+
+/**
+ * ============================================================================
+ * 1. 사운드 매니저 (Web Audio API 활용 - 외부 파일 없이 경쾌한 효과음 생성)
+ * ============================================================================
+ */
+const SoundManager = {
+    ctx: null,
+    muted: false,
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+
+    toggle() {
+        this.muted = !this.muted;
+        const icon = this.muted ? '🔇' : '🔊';
+        document.getElementById('sound-toggle-home').textContent = icon;
+        document.getElementById('sound-toggle-game').textContent = icon;
+        if (!this.muted) {
+            this.init();
+            this.playClick();
+        }
+    },
+
+    playTone(freq, type, duration, startTime = 0, vol = 0.15) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + startTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+    },
+
+    playClick() {
+        this.playTone(520, 'sine', 0.08, 0, 0.12);
+    },
+
+    playShoot() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.15);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    },
+
+    playCorrect() {
+        this.playTone(523.25, 'sine', 0.12, 0.00, 0.18); // C5
+        this.playTone(659.25, 'sine', 0.12, 0.08, 0.18); // E5
+        this.playTone(783.99, 'sine', 0.14, 0.16, 0.18); // G5
+        this.playTone(1046.50, 'triangle', 0.25, 0.24, 0.2); // C6
+    },
+
+    playWrong() {
+        this.playTone(220, 'sawtooth', 0.18, 0.00, 0.15);
+        this.playTone(165, 'sawtooth', 0.28, 0.14, 0.15);
+    },
+
+    playFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+        notes.forEach((n, i) => {
+            this.playTone(n, 'triangle', 0.22, times[i], 0.2);
+        });
+    }
+};
+
+/**
+ * ============================================================================
+ * 2. 초등 1학년 수학 문제 무한 생성 엔진 (중복 방지 히스토리 및 4지선다 생성)
+ * ============================================================================
+ */
+const MathGenerator = {
+    recentHistory: [],
+
+    randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    },
+
+    generate(topic, difficulty) {
+        let actualTopic = topic;
+        if (topic === 'all_mix') {
+            const topics = ['single_add', 'double_single_add', 'make_ten', 'ten_add_sub'];
+            actualTopic = topics[this.randInt(0, topics.length - 1)];
+        }
+
+        let problem = null;
+        let attempts = 0;
+
+        while (attempts < 25) {
+            problem = this.createRawProblem(actualTopic, difficulty);
+            if (!this.recentHistory.includes(problem.text)) {
+                break;
+            }
+            attempts++;
+        }
+
+        this.recentHistory.push(problem.text);
+        if (this.recentHistory.length > 15) {
+            this.recentHistory.shift();
+        }
+
+        problem.choices = this.generateChoices(problem.answer, actualTopic);
+        return problem;
+    },
+
+    createRawProblem(topic, difficulty) {
+        let a, b, answer, text, topicLabel, explanation;
+
+        if (topic === 'single_add') {
+            topicLabel = '한 자릿수 덧셈';
+            if (difficulty === 'easy') {
+                a = this.randInt(1, 8);
+                b = this.randInt(1, 9 - a);
+            } else if (difficulty === 'normal') {
+                a = this.randInt(2, 9);
+                b = this.randInt(2, 9);
+            } else {
+                a = this.randInt(4, 9);
+                b = this.randInt(11 - a, 9);
+            }
+            answer = a + b;
+            text = `${a} + ${b} = ?`;
+            explanation = `${a} 더하기 ${b}은(는) ${answer}입니다.`;
+
+        } else if (topic === 'double_single_add') {
+            topicLabel = '두 자릿수 + 한 자릿수';
+            if (difficulty === 'easy') {
+                const tens = this.randInt(1, 2) * 10;
+                const ones = this.randInt(1, 5);
+                a = tens + ones;
+                b = this.randInt(1, 9 - ones);
+            } else if (difficulty === 'normal') {
+                const tens = this.randInt(1, 4) * 10;
+                const ones = this.randInt(0, 6);
+                a = tens + ones;
+                b = this.randInt(1, 9 - ones);
+            } else {
+                const tens = this.randInt(1, 5) * 10;
+                const ones = this.randInt(3, 9);
+                a = tens + ones;
+                b = this.randInt(10 - ones, 9);
+            }
+            answer = a + b;
+            text = `${a} + ${b} = ?`;
+            explanation = `${a}에 ${b}을(를) 더하면 ${answer}입니다.`;
+
+        } else if (topic === 'make_ten') {
+            topicLabel = '10 가르기·모으기';
+            a = this.randInt(1, 9);
+            answer = 10 - a;
+
+            if (difficulty === 'easy') {
+                text = `${a} + [ ? ] = 10`;
+                explanation = `${a}과(와) ${answer}을(를) 모으면 10이 됩니다.`;
+            } else if (difficulty === 'normal') {
+                if (Math.random() < 0.5) {
+                    text = `10 가르기 ➔ ${a} 와 [ ? ]`;
+                } else {
+                    text = `[ ? ] + ${a} = 10`;
+                }
+                explanation = `10을 가르면 ${a}과(와) ${answer}이(가) 됩니다.`;
+            } else {
+                const pattern = this.randInt(1, 3);
+                if (pattern === 1) text = `10 - ${a} = ?`;
+                else if (pattern === 2) text = `10 ➔ ${a} 와 [ ? ]`;
+                else text = `${a} 와 [ ? ] 모으면 10`;
+                explanation = `10은 ${a}과(와) ${answer}으로 이루어져 있어요.`;
+            }
+
+        } else if (topic === 'ten_add_sub') {
+            topicLabel = '10을 이용한 덧셈·뺄셈';
+            const k = this.randInt(1, 9);
+
+            if (difficulty === 'easy') {
+                if (Math.random() < 0.6) {
+                    answer = 10 + k;
+                    text = `10 + ${k} = ?`;
+                    explanation = `10과 ${k}을(를) 더하면 ${answer}입니다.`;
+                } else {
+                    answer = 10;
+                    text = `${10 + k} - ${k} = ?`;
+                    explanation = `${10 + k}에서 ${k}을(를) 빼면 10이 남습니다.`;
+                }
+            } else if (difficulty === 'normal') {
+                const type = this.randInt(1, 4);
+                if (type === 1) { answer = 10 + k; text = `10 + ${k} = ?`; }
+                else if (type === 2) { answer = 10 + k; text = `${k} + 10 = ?`; }
+                else if (type === 3) { answer = k; text = `${10 + k} - 10 = ?`; }
+                else { answer = 10; text = `${10 + k} - ${k} = ?`; }
+                explanation = `${text.replace('?', answer)} 입니다.`;
+            } else {
+                const type = this.randInt(1, 3);
+                if (type === 1) {
+                    a = this.randInt(8, 9);
+                    b = this.randInt(3, 8);
+                    answer = a + b;
+                    text = `${a} + ${b} = ?`;
+                    explanation = `${a}에 ${10 - a}을(를) 주어 10을 만들면 10 + ${b - (10 - a)} = ${answer}입니다.`;
+                } else if (type === 2) {
+                    a = this.randInt(11, 16);
+                    b = this.randInt(a - 9, 9);
+                    answer = a - b;
+                    text = `${a} - ${b} = ?`;
+                    explanation = `10에서 ${b}을(를) 먼저 빼고 ${a - 10}을(를) 더하면 ${answer}입니다.`;
+                } else {
+                    answer = k;
+                    text = `${10 + k} - 10 = ?`;
+                    explanation = `${10 + k}에서 10을 빼면 ${k}입니다.`;
+                }
+            }
+        }
+
+        return { text, answer, topicLabel, explanation };
+    },
+
+    generateChoices(answer, topic) {
+        const set = new Set([answer]);
+        const offsets = [-3, -2, -1, 1, 2, 3, 4, -4, 5, 10];
+
+        while (set.size < 4) {
+            const offset = offsets[this.randInt(0, offsets.length - 1)];
+            const candidate = answer + offset;
+            if (candidate >= 0 && candidate <= 70) {
+                if (topic === 'make_ten' && candidate > 10) continue;
+                set.add(candidate);
+            }
+        }
+
+        const arr = Array.from(set);
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+};
+
+/**
+ * ============================================================================
+ * 3. 전역 게임 상태 관리 및 학습 기록 저장소 (로컬 백업 + 구글 시트 실시간 동기화)
+ * ============================================================================
+ */
+const STORAGE_KEYS = {
+    STUDENT_NAME: 'math_arcade_g1_student_name',
+    RECORDS: 'math_arcade_g1_records',
+    ADMIN_PW: 'math_arcade_g1_admin_pw',
+    GAS_URL: 'math_arcade_g1_gas_url'
+};
+
+const TOPIC_NAMES = {
+    single_add: '한 자릿수 덧셈',
+    double_single_add: '두 자릿수+한 자릿수',
+    make_ten: '10 가르기·모으기',
+    ten_add_sub: '10 이용 덧셈·뺄셈',
+    all_mix: '전체 종합 도전'
+};
+
+const MODE_NAMES = {
+    shooter: '비행기 슈팅',
+    tetris: '숫자 테트리스',
+    pacman: '수학 팩맨'
+};
+
+const DIFF_NAMES = {
+    easy: '쉬움',
+    normal: '보통',
+    hard: '어려움'
+};
+
+const StorageManager = {
+    cloudRecords: [],
+
+    getGasUrl() {
+        const saved = (localStorage.getItem(STORAGE_KEYS.GAS_URL) || '').trim();
+        return saved || (DEFAULT_GAS_URL || '').trim();
+    },
+
+    setGasUrl(url) {
+        const trimmed = (url || '').trim();
+        if (trimmed) {
+            localStorage.setItem(STORAGE_KEYS.GAS_URL, trimmed);
+        } else {
+            localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+        }
+    },
+
+    getLocalRecords() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEYS.RECORDS);
+            return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+            return [];
+        }
+    },
+
+    // 로컬 기록과 구글 시트 기록을 중복(id 기준) 없이 병합하여 반환
+    getRecords() {
+        const map = new Map();
+        this.getLocalRecords().forEach(r => {
+            if (r && r.id) map.set(String(r.id), r);
+        });
+        this.cloudRecords.forEach(r => {
+            if (r && r.id) map.set(String(r.id), r);
+        });
+        return Array.from(map.values());
+    },
+
+    saveRecord(record) {
+        // 1) 태블릿 브라우저 로컬에 즉시 안전 저장 (오프라인 대비)
+        const list = this.getLocalRecords();
+        list.push(record);
+        localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(list));
+
+        // 2) 구글 스프레드시트 웹 앱으로 실시간 전송
+        const gasUrl = this.getGasUrl();
+        if (gasUrl) {
+            this.postToCloud(gasUrl, { action: 'save', record: record });
+        }
+    },
+
+    async postToCloud(gasUrl, payload) {
+        try {
+            await fetch(gasUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return true;
+        } catch (e) {
+            console.warn('구글 시트 전송 실패(오프라인 또는 네트워크 지연):', e);
+            return false;
+        }
+    },
+
+    async fetchFromCloud() {
+        const gasUrl = this.getGasUrl();
+        if (!gasUrl) {
+            this.cloudRecords = [];
+            return { ok: false, reason: 'no_url' };
+        }
+        try {
+            const sep = gasUrl.includes('?') ? '&' : '?';
+            const res = await fetch(`${gasUrl}${sep}t=${Date.now()}`, {
+                method: 'GET',
+                cache: 'no-store'
+            });
+            const data = await res.json();
+            if (data && data.status === 'success' && Array.isArray(data.records)) {
+                this.cloudRecords = data.records;
+                return { ok: true, count: data.records.length };
+            }
+            return { ok: false, reason: 'invalid_response' };
+        } catch (e) {
+            console.warn('구글 시트 조회 실패:', e);
+            return { ok: false, reason: 'network_error' };
+        }
+    },
+
+    deleteRecordById(id) {
+        const strId = String(id);
+        const list = this.getLocalRecords().filter(item => String(item.id) !== strId);
+        localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(list));
+        this.cloudRecords = this.cloudRecords.filter(item => String(item.id) !== strId);
+
+        const gasUrl = this.getGasUrl();
+        if (gasUrl) {
+            this.postToCloud(gasUrl, { action: 'delete', id: strId });
+        }
+    },
+
+    clearAllRecords() {
+        localStorage.removeItem(STORAGE_KEYS.RECORDS);
+        this.cloudRecords = [];
+
+        const gasUrl = this.getGasUrl();
+        if (gasUrl) {
+            this.postToCloud(gasUrl, { action: 'clearAll' });
+        }
+    },
+
+    getAdminPassword() {
+        return localStorage.getItem(STORAGE_KEYS.ADMIN_PW) || 'admin';
+    },
+
+    setAdminPassword(newPw) {
+        localStorage.setItem(STORAGE_KEYS.ADMIN_PW, newPw);
+    }
+};
+
+const GameState = {
+    studentName: '',
+    topic: 'single_add',
+    difficulty: 'easy',
+    mode: 'shooter', // 'shooter' | 'tetris' | 'pacman'
+    isRunning: false,
+    isPaused: false,
+
+    score: 0,
+    lives: 3,
+    timeLeft: 120,
+    maxTime: 120,
+    correctCount: 0,
+    wrongCount: 0,
+    combo: 0,
+    maxCombo: 0,
+    wrongNotes: [],
+
+    currentProblem: null,
+    timerInterval: null,
+    animFrameId: null
+};
+
+function handleNameInput(val) {
+    GameState.studentName = val.trim();
+    localStorage.setItem(STORAGE_KEYS.STUDENT_NAME, GameState.studentName);
+    if (GameState.studentName.length > 0) {
+        document.getElementById('name-warning-msg').classList.add('hidden');
+        document.getElementById('student-name-section').classList.remove('border-rose-500', 'animate-shake');
+        document.getElementById('student-name-section').classList.add('border-amber-300');
+    }
+}
+
+function clearStudentName() {
+    SoundManager.playClick();
+    GameState.studentName = '';
+    localStorage.removeItem(STORAGE_KEYS.STUDENT_NAME);
+    const input = document.getElementById('student-name-input');
+    input.value = '';
+    input.focus();
+}
+
+function selectTopic(topic) {
+    SoundManager.playClick();
+    GameState.topic = topic;
+    document.querySelectorAll('.topic-btn').forEach(btn => {
+        if (btn.dataset.topic === topic) {
+            btn.classList.add('arcade-btn-selected', 'bg-sky-100');
+        } else {
+            btn.classList.remove('arcade-btn-selected', 'bg-sky-100');
+        }
+    });
+}
+
+function selectDifficulty(diff) {
+    SoundManager.playClick();
+    GameState.difficulty = diff;
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        if (btn.dataset.diff === diff) {
+            btn.classList.add('arcade-btn-selected');
+        } else {
+            btn.classList.remove('arcade-btn-selected');
+        }
+    });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    selectTopic('single_add');
+    selectDifficulty('easy');
+
+    const savedName = localStorage.getItem(STORAGE_KEYS.STUDENT_NAME) || '';
+    if (savedName) {
+        GameState.studentName = savedName;
+        document.getElementById('student-name-input').value = savedName;
+    }
+
+    if (StorageManager.getGasUrl()) {
+        document.getElementById('home-cloud-dot').classList.remove('hidden');
+    }
+});
+
+/**
+ * ============================================================================
+ * 4. 화면 전환 및 공통 게임 흐름 제어
+ * ============================================================================
+ */
+function startGame(mode) {
+    const inputEl = document.getElementById('student-name-input');
+    const nameVal = inputEl.value.trim();
+    if (!nameVal) {
+        SoundManager.playWrong();
+        const warning = document.getElementById('name-warning-msg');
+        const section = document.getElementById('student-name-section');
+        warning.classList.remove('hidden');
+        section.classList.remove('border-amber-300', 'animate-shake');
+        void section.offsetWidth;
+        section.classList.add('border-rose-500', 'animate-shake');
+        inputEl.focus();
+        return;
+    }
+
+    GameState.studentName = nameVal;
+    localStorage.setItem(STORAGE_KEYS.STUDENT_NAME, nameVal);
+
+    SoundManager.init();
+    SoundManager.playClick();
+    GameState.mode = mode;
+
+    const timeMap = { easy: 120, normal: 90, hard: 60 };
+    GameState.maxTime = timeMap[GameState.difficulty];
+    GameState.timeLeft = GameState.maxTime;
+
+    GameState.score = 0;
+    GameState.lives = 3;
+    GameState.correctCount = 0;
+    GameState.wrongCount = 0;
+    GameState.combo = 0;
+    GameState.maxCombo = 0;
+    GameState.wrongNotes = [];
+    GameState.isRunning = true;
+    GameState.isPaused = false;
+
+    document.getElementById('hud-student-name').textContent = GameState.studentName;
+
+    document.getElementById('home-screen').classList.add('hidden');
+    document.getElementById('result-screen').classList.add('hidden');
+    document.getElementById('game-screen').classList.remove('hidden');
+    document.getElementById('exit-modal').classList.add('hidden');
+
+    const choiceCtrl = document.getElementById('choice-controls');
+    const pacmanCtrl = document.getElementById('pacman-controls');
+    if (mode === 'pacman') {
+        choiceCtrl.classList.add('hidden');
+        pacmanCtrl.classList.remove('hidden');
+    } else {
+        choiceCtrl.classList.remove('hidden');
+        pacmanCtrl.classList.add('hidden');
+    }
+
+    updateHUD();
+    resizeCanvas();
+
+    if (mode === 'shooter') ShooterGame.init();
+    else if (mode === 'tetris') TetrisGame.init();
+    else if (mode === 'pacman') PacmanGame.init();
+
+    nextProblem();
+
+    clearInterval(GameState.timerInterval);
+    GameState.timerInterval = setInterval(() => {
+        if (!GameState.isRunning || GameState.isPaused) return;
+        GameState.timeLeft--;
+        updateHUD();
+        if (GameState.timeLeft <= 0) {
+            endGame('timeup');
+        }
+    }, 1000);
+
+    cancelAnimationFrame(GameState.animFrameId);
+    lastFrameTime = performance.now();
+    GameState.animFrameId = requestAnimationFrame(gameLoop);
+}
+
+function nextProblem() {
+    const prob = MathGenerator.generate(GameState.topic, GameState.difficulty);
+    GameState.currentProblem = prob;
+
+    document.getElementById('topic-badge').textContent = prob.topicLabel;
+    document.getElementById('question-text').textContent = prob.text;
+
+    if (GameState.mode !== 'pacman') {
+        renderChoiceButtons(prob.choices);
+    }
+
+    if (GameState.mode === 'shooter') ShooterGame.spawnWave(prob);
+    else if (GameState.mode === 'tetris') TetrisGame.spawnBlock(prob);
+    else if (GameState.mode === 'pacman') PacmanGame.spawnItems(prob);
+}
+
+function renderChoiceButtons(choices) {
+    const container = document.getElementById('choice-controls');
+    container.innerHTML = '';
+    const colors = [
+        'from-rose-400 to-rose-500 border-rose-700',
+        'from-sky-400 to-sky-500 border-sky-700',
+        'from-emerald-400 to-emerald-500 border-emerald-700',
+        'from-amber-400 to-amber-500 border-amber-700'
+    ];
+
+    choices.forEach((num, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `arcade-btn bg-gradient-to-b ${colors[idx]} text-white py-3.5 sm:py-5 rounded-2xl border-b-4 text-3xl sm:text-4xl font-bold num-font shadow-lg active:scale-95`;
+        btn.textContent = num;
+        btn.onclick = () => handleAnswerInput(num);
+        container.appendChild(btn);
+    });
+}
+
+function handleAnswerInput(selectedNum) {
+    if (!GameState.isRunning || GameState.isPaused) return;
+    if (GameState.mode === 'shooter') {
+        ShooterGame.fireAtNumber(selectedNum);
+    } else if (GameState.mode === 'tetris') {
+        TetrisGame.checkAnswer(selectedNum);
+    }
+}
+
+function registerCorrectAnswer(bonusScore = 0) {
+    SoundManager.playCorrect();
+    GameState.correctCount++;
+    GameState.combo++;
+    if (GameState.combo > GameState.maxCombo) {
+        GameState.maxCombo = GameState.combo;
+    }
+
+    const comboBonus = Math.min(GameState.combo - 1, 5) * 20;
+    GameState.score += 100 + comboBonus + bonusScore;
+
+    showFeedback('⭕');
+    updateHUD();
+}
+
+function registerWrongAnswer(userChoice) {
+    SoundManager.playWrong();
+    GameState.wrongCount++;
+    GameState.combo = 0;
+    GameState.lives--;
+
+    const prob = GameState.currentProblem;
+    if (prob && !GameState.wrongNotes.some(w => w.text === prob.text)) {
+        GameState.wrongNotes.push({
+            text: prob.text,
+            answer: prob.answer,
+            userChoice: userChoice,
+            explanation: prob.explanation
+        });
+    }
+
+    const banner = document.getElementById('question-banner');
+    banner.classList.remove('animate-shake');
+    void banner.offsetWidth;
+    banner.classList.add('animate-shake');
+
+    showFeedback('❌');
+    updateHUD();
+
+    if (GameState.lives <= 0) {
+        setTimeout(() => endGame('gameover'), 450);
+    }
+}
+
+function showFeedback(symbol) {
+    const overlay = document.getElementById('feedback-overlay');
+    const icon = document.getElementById('feedback-icon');
+    icon.textContent = symbol;
+    overlay.classList.remove('hidden');
+
+    clearTimeout(overlay._timeout);
+    overlay._timeout = setTimeout(() => {
+        overlay.classList.add('hidden');
+    }, 450);
+}
+
+function updateHUD() {
+    document.getElementById('score-display').textContent = GameState.score.toLocaleString();
+    document.getElementById('timer-text').textContent = `${GameState.timeLeft}초`;
+
+    const pct = Math.max(0, (GameState.timeLeft / GameState.maxTime) * 100);
+    const bar = document.getElementById('timer-bar');
+    bar.style.width = `${pct}%`;
+    if (pct < 25) {
+        bar.className = 'h-full bg-gradient-to-r from-rose-500 to-red-600 rounded-full transition-all duration-200';
+    } else {
+        bar.className = 'h-full bg-gradient-to-r from-emerald-400 to-sky-500 rounded-full transition-all duration-200';
+    }
+
+    let hearts = '';
+    for (let i = 0; i < 3; i++) {
+        hearts += i < GameState.lives ? '❤️' : '🤍';
+    }
+    document.getElementById('lives-display').textContent = hearts;
+
+    const comboBadge = document.getElementById('combo-badge');
+    if (GameState.combo >= 2) {
+        comboBadge.textContent = `🔥 ${GameState.combo}연속 정답!`;
+        comboBadge.classList.remove('hidden');
+    } else {
+        comboBadge.classList.add('hidden');
+    }
+}
+
+function confirmExitToHome() {
+    SoundManager.playClick();
+    GameState.isPaused = true;
+    document.getElementById('exit-modal').classList.remove('hidden');
+}
+
+function closeExitModal() {
+    SoundManager.playClick();
+    document.getElementById('exit-modal').classList.add('hidden');
+    GameState.isPaused = false;
+    lastFrameTime = performance.now();
+}
+
+function exitToHome() {
+    SoundManager.playClick();
+    GameState.isRunning = false;
+    clearInterval(GameState.timerInterval);
+    cancelAnimationFrame(GameState.animFrameId);
+    document.getElementById('game-screen').classList.add('hidden');
+    document.getElementById('home-screen').classList.remove('hidden');
+}
+
+function endGame(reason) {
+    if (!GameState.isRunning) return;
+    GameState.isRunning = false;
+    clearInterval(GameState.timerInterval);
+    cancelAnimationFrame(GameState.animFrameId);
+
+    SoundManager.playFanfare();
+
+    // 학생 기록 자동 저장 (로컬 + 구글 스프레드시트 클라우드)
+    const totalAttempted = GameState.correctCount + GameState.wrongCount;
+    const accuracy = totalAttempted > 0 ? Math.round((GameState.correctCount / totalAttempted) * 100) : 0;
+    const now = new Date();
+    const playedAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const recordObj = {
+        id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        studentName: GameState.studentName || '이름없음',
+        mode: GameState.mode,
+        topic: GameState.topic,
+        difficulty: GameState.difficulty,
+        score: GameState.score,
+        correctCount: GameState.correctCount,
+        totalAttempted: totalAttempted,
+        accuracy: accuracy,
+        playedAt: playedAt,
+        timestamp: now.getTime()
+    };
+
+    StorageManager.saveRecord(recordObj);
+
+    const cloudBanner = document.getElementById('cloud-submit-banner');
+    if (StorageManager.getGasUrl()) {
+        cloudBanner.classList.remove('hidden');
+    } else {
+        cloudBanner.classList.add('hidden');
+    }
+
+    document.getElementById('game-screen').classList.add('hidden');
+    document.getElementById('result-screen').classList.remove('hidden');
+    document.getElementById('result-student-name').textContent = GameState.studentName;
+
+    let stars = '⭐';
+    let title = '좋은 도전이었어요!';
+    if (GameState.correctCount >= 10) {
+        stars = '⭐⭐⭐';
+        title = '우와! 최고의 수학 천재예요!';
+    } else if (GameState.correctCount >= 5) {
+        stars = '⭐⭐';
+        title = '참 잘했어요! 아주 멋져요!';
+    }
+
+    document.getElementById('result-stars').textContent = stars;
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-subtitle').textContent =
+        reason === 'timeup' ? '제한 시간이 모두 끝났어요!' : '하트를 모두 사용했어요. 다시 도전해 볼까요?';
+
+    document.getElementById('final-score').textContent = GameState.score.toLocaleString();
+    document.getElementById('final-correct').textContent = `${GameState.correctCount}개`;
+    document.getElementById('final-combo').textContent = `${GameState.maxCombo}회`;
+
+    const list = document.getElementById('wrong-notes-list');
+    list.innerHTML = '';
+    if (GameState.wrongNotes.length === 0) {
+        list.innerHTML = `
+            <div class="bg-white p-4 rounded-xl text-center text-emerald-600 border border-emerald-200">
+                🎉 틀린 문제가 하나도 없어요! 완벽해요!
+            </div>`;
+    } else {
+        GameState.wrongNotes.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'bg-white p-3 rounded-xl border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1';
+            div.innerHTML = `
+                <div>
+                    <span class="text-lg font-bold text-slate-800 num-font">${item.text}</span>
+                    <span class="ml-2 text-xs bg-rose-100 text-rose-600 px-2 py-0.5 rounded-full">내 선택: ${item.userChoice}</span>
+                </div>
+                <div class="text-sm text-emerald-600 font-bold">
+                    정답: <span class="num-font text-base">${item.answer}</span> <span class="text-xs font-normal text-slate-500">(${item.explanation})</span>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+    }
+}
+
+function goHomeFromResult() {
+    SoundManager.playClick();
+    document.getElementById('result-screen').classList.add('hidden');
+    document.getElementById('home-screen').classList.remove('hidden');
+}
+
+function restartCurrentGame() {
+    startGame(GameState.mode);
+}
+
+/**
+ * ============================================================================
+ * 4-B. 선생님(관리자) 모드 로그인 및 랭킹 대시보드 로직
+ * ============================================================================
+ */
+let currentAdminTab = 'all_rank';
+
+function openAdminLoginModal() {
+    SoundManager.playClick();
+    const modal = document.getElementById('admin-login-modal');
+    const input = document.getElementById('admin-password-input');
+    const err = document.getElementById('admin-login-error');
+    input.value = '';
+    err.classList.add('hidden');
+    modal.classList.remove('hidden');
+    setTimeout(() => input.focus(), 50);
+}
+
+function closeAdminLoginModal() {
+    SoundManager.playClick();
+    document.getElementById('admin-login-modal').classList.add('hidden');
+}
+
+function verifyAdminPassword() {
+    const input = document.getElementById('admin-password-input').value.trim();
+    const correctPw = StorageManager.getAdminPassword();
+    if (input === correctPw) {
+        SoundManager.playCorrect();
+        document.getElementById('admin-login-modal').classList.add('hidden');
+        openAdminDashboard();
+    } else {
+        SoundManager.playWrong();
+        document.getElementById('admin-login-error').classList.remove('hidden');
+        document.getElementById('admin-password-input').select();
+    }
+}
+
+function openAdminDashboard() {
+    document.getElementById('admin-dashboard-modal').classList.remove('hidden');
+    document.getElementById('password-change-box').classList.add('hidden');
+    document.getElementById('gas-url-input').value = StorageManager.getGasUrl();
+    resetResetConfirmArea();
+    setAdminTab('all_rank');
+    syncFromCloud(false);
+}
+
+function closeAdminDashboard() {
+    SoundManager.playClick();
+    document.getElementById('admin-dashboard-modal').classList.add('hidden');
+}
+
+function updateCloudStatusBadge(state, detail = '') {
+    const badge = document.getElementById('cloud-status-badge');
+    if (!badge) return;
+    if (state === 'syncing') {
+        badge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold';
+        badge.textContent = '⏳ 구글 시트 불러오는 중...';
+    } else if (state === 'connected') {
+        badge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold';
+        badge.textContent = `🟢 클라우드 실시간 연동 중${detail ? ` (${detail})` : ''}`;
+    } else if (state === 'error') {
+        badge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold';
+        badge.textContent = '⚠️ 연결 확인 필요 (로컬 기록 표시 중)';
+    } else {
+        badge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold';
+        badge.textContent = '⚪ 로컬 단독 모드';
+    }
+}
+
+function saveGasUrlAndSync() {
+    SoundManager.playClick();
+    const url = document.getElementById('gas-url-input').value.trim();
+    StorageManager.setGasUrl(url);
+    if (!url) {
+        StorageManager.cloudRecords = [];
+        updateCloudStatusBadge('local');
+        renderAdminTable();
+        showAdminToast('로컬 단독 모드로 전환되었습니다.');
+        return;
+    }
+    syncFromCloud(true);
+}
+
+async function syncFromCloud(showToastOnDone = true) {
+    const gasUrl = StorageManager.getGasUrl();
+    if (!gasUrl) {
+        updateCloudStatusBadge('local');
+        renderAdminTable();
+        return;
+    }
+
+    const refreshBtn = document.getElementById('cloud-refresh-btn');
+    if (refreshBtn) refreshBtn.disabled = true;
+    updateCloudStatusBadge('syncing');
+
+    const result = await StorageManager.fetchFromCloud();
+    if (refreshBtn) refreshBtn.disabled = false;
+
+    if (result.ok) {
+        updateCloudStatusBadge('connected', `시트 ${result.count}건`);
+        renderAdminTable();
+        if (showToastOnDone) {
+            showAdminToast(`구글 시트에서 최신 기록 ${result.count}건을 불러왔습니다!`);
+        }
+    } else {
+        updateCloudStatusBadge('error');
+        renderAdminTable();
+        if (showToastOnDone) {
+            showAdminToast('구글 시트 연결에 실패했습니다. 인터넷 연결과 배포 권한을 확인해주세요.');
+        }
+    }
+}
+
+function setAdminTab(tab) {
+    currentAdminTab = tab;
+    document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+            btn.className = 'admin-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm bg-sky-500 text-white font-bold';
+        } else {
+            btn.className = 'admin-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:bg-slate-200';
+        }
+    });
+    renderAdminTable();
+}
+
+function renderAdminTable() {
+    const allRecords = StorageManager.getRecords();
+    const filterGame = document.getElementById('filter-game').value;
+    const filterTopic = document.getElementById('filter-topic').value;
+
+    let filtered = allRecords.filter(r => {
+        const matchGame = filterGame === 'all' || r.mode === filterGame;
+        const matchTopic = filterTopic === 'all' || r.topic === filterTopic;
+        return matchGame && matchTopic;
+    });
+
+    const uniqueStudents = new Set(filtered.map(r => r.studentName));
+    document.getElementById('stat-total-students').textContent = `${uniqueStudents.size}명`;
+    document.getElementById('stat-total-plays').textContent = `${filtered.length}회`;
+
+    if (filtered.length > 0) {
+        const avgAcc = Math.round(filtered.reduce((acc, r) => acc + (r.accuracy || 0), 0) / filtered.length);
+        document.getElementById('stat-avg-accuracy').textContent = `${avgAcc}%`;
+        const topRec = [...filtered].sort((a, b) => b.score - a.score)[0];
+        document.getElementById('stat-top-student').textContent = `${topRec.studentName} (${topRec.score.toLocaleString()}점)`;
+    } else {
+        document.getElementById('stat-avg-accuracy').textContent = '0%';
+        document.getElementById('stat-top-student').textContent = '-';
+    }
+
+    let displayList = [];
+    if (currentAdminTab === 'student_best') {
+        const bestMap = new Map();
+        filtered.forEach(r => {
+            const existing = bestMap.get(r.studentName);
+            if (!existing || r.score > existing.score) {
+                bestMap.set(r.studentName, { ...r, playCount: (existing ? existing.playCount : 0) + 1 });
+            } else {
+                existing.playCount += 1;
+            }
+        });
+        displayList = Array.from(bestMap.values()).sort((a, b) => b.score - a.score);
+    } else if (currentAdminTab === 'recent') {
+        displayList = [...filtered].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    } else {
+        displayList = [...filtered].sort((a, b) => b.score - a.score);
+    }
+
+    const tbody = document.getElementById('admin-ranking-tbody');
+    tbody.innerHTML = '';
+
+    if (displayList.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="py-12 text-center text-slate-400 text-base">
+                    아직 저장된 플레이 기록이 없어요! 학생들이 게임을 완료하면 자동으로 구글 시트와 여기에 기록됩니다.
+                </td>
+            </tr>`;
+        return;
+    }
+
+    displayList.forEach((item, idx) => {
+        const rank = idx + 1;
+        let rankBadge = `<span class="font-bold text-slate-500 num-font">${rank}</span>`;
+        if (currentAdminTab !== 'recent') {
+            if (rank === 1) rankBadge = '<span class="text-xl" title="1등">👑</span>';
+            else if (rank === 2) rankBadge = '<span class="text-xl" title="2등">🥈</span>';
+            else if (rank === 3) rankBadge = '<span class="text-xl" title="3등">🥉</span>';
+        }
+
+        const diffColor = item.difficulty === 'hard'
+            ? 'bg-rose-100 text-rose-700'
+            : item.difficulty === 'normal'
+                ? 'bg-sky-100 text-sky-700'
+                : 'bg-emerald-100 text-emerald-700';
+
+        const extraPlayBadge = (currentAdminTab === 'student_best' && item.playCount > 1)
+            ? `<span class="ml-1.5 text-[11px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full">총 ${item.playCount}회</span>`
+            : '';
+
+        const tr = document.createElement('tr');
+        tr.className = rank <= 3 && currentAdminTab !== 'recent' ? 'bg-amber-50/40 hover:bg-amber-50' : 'hover:bg-slate-50';
+        tr.innerHTML = `
+            <td class="py-2.5 px-3 text-center">${rankBadge}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(item.studentName)}${extraPlayBadge}</td>
+            <td class="py-2.5 px-3">
+                <div class="text-slate-700 font-bold">${MODE_NAMES[item.mode] || item.mode}</div>
+                <div class="text-[11px] text-slate-400">${TOPIC_NAMES[item.topic] || item.topic}</div>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+                <span class="px-2 py-0.5 rounded-full text-xs ${diffColor}">${DIFF_NAMES[item.difficulty] || item.difficulty}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right font-bold text-amber-600 text-base num-font">${item.score.toLocaleString()}점</td>
+            <td class="py-2.5 px-3 text-center num-font">
+                <span class="text-emerald-600 font-bold">${item.correctCount}</span>/${item.totalAttempted || item.correctCount}
+                <span class="text-xs text-slate-400">(${item.accuracy ?? 100}%)</span>
+            </td>
+            <td class="py-2.5 px-3 text-xs text-slate-400 hidden md:table-cell num-font">${item.playedAt || '-'}</td>
+            <td class="py-2.5 px-2 text-center">
+                <button onclick="deleteSingleRecord('${item.id}')" class="text-slate-400 hover:text-rose-500 px-2 py-1 rounded" title="이 기록 삭제">✕</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function deleteSingleRecord(id) {
+    SoundManager.playClick();
+    StorageManager.deleteRecordById(id);
+    renderAdminTable();
+    showAdminToast('선택한 기록을 삭제했습니다.');
+}
+
+function askResetAllRecords() {
+    SoundManager.playClick();
+    const area = document.getElementById('reset-confirm-area');
+    area.innerHTML = `
+        <span class="text-xs sm:text-sm text-rose-600 font-bold mr-2">정말 모든 학생 기록을 지울까요?</span>
+        <button onclick="confirmResetAllRecords()" class="bg-rose-500 text-white px-3 py-1 rounded-lg text-xs sm:text-sm mr-1">네, 모두 삭제</button>
+        <button onclick="resetResetConfirmArea()" class="bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-xs sm:text-sm">취소</button>
+    `;
+}
+
+function resetResetConfirmArea() {
+    const area = document.getElementById('reset-confirm-area');
+    area.innerHTML = `
+        <button onclick="askResetAllRecords()" class="text-xs sm:text-sm text-rose-500 hover:text-rose-700 underline px-2 py-1">
+            🗑️ 전체 학생 기록 초기화
+        </button>
+    `;
+}
+
+function confirmResetAllRecords() {
+    SoundManager.playWrong();
+    StorageManager.clearAllRecords();
+    resetResetConfirmArea();
+    renderAdminTable();
+    showAdminToast('모든 학생 기록이 초기화되었습니다.');
+}
+
+function togglePasswordChangeBox() {
+    SoundManager.playClick();
+    const box = document.getElementById('password-change-box');
+    box.classList.toggle('hidden');
+}
+
+function saveNewAdminPassword() {
+    const val = document.getElementById('new-admin-pw-input').value.trim();
+    if (!val) {
+        showAdminToast('새 비밀번호를 입력해주세요.');
+        return;
+    }
+    StorageManager.setAdminPassword(val);
+    document.getElementById('new-admin-pw-input').value = '';
+    document.getElementById('password-change-box').classList.add('hidden');
+    showAdminToast(`비밀번호가 '${val}'(으)로 변경되었습니다.`);
+}
+
+function resetAdminPasswordDefault() {
+    StorageManager.setAdminPassword('admin');
+    document.getElementById('password-change-box').classList.add('hidden');
+    showAdminToast("비밀번호가 기본값('admin')으로 초기화되었습니다.");
+}
+
+function showAdminToast(msg) {
+    const el = document.getElementById('admin-status-toast');
+    el.textContent = msg;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.textContent = ''; }, 3000);
+}
+
+function exportRankingCSV() {
+    SoundManager.playClick();
+    const records = StorageManager.getRecords().sort((a, b) => b.score - a.score);
+    if (records.length === 0) {
+        showAdminToast('내보낼 기록이 없습니다.');
+        return;
+    }
+
+    const headers = ['순위', '학생 이름', '게임 종류', '학습 주제', '난이도', '점수', '정답 수', '총 시도 수', '정확도(%)', '플레이 시각'];
+    const rows = records.map((r, idx) => [
+        idx + 1,
+        `"${(r.studentName || '').replace(/"/g, '""')}"`,
+        `"${MODE_NAMES[r.mode] || r.mode}"`,
+        `"${TOPIC_NAMES[r.topic] || r.topic}"`,
+        `"${DIFF_NAMES[r.difficulty] || r.difficulty}"`,
+        r.score,
+        r.correctCount,
+        r.totalAttempted || r.correctCount,
+        r.accuracy ?? 100,
+        `"${r.playedAt || ''}"`
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `초1_수학아케이드_학급랭킹_${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showAdminToast('엑셀(CSV) 파일이 다운로드되었습니다!');
+}
+
+/**
+ * ============================================================================
+ * 5. 캔버스 반응형 리사이즈 및 메인 루프
+ * ============================================================================
+ */
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let canvasW = 800;
+let canvasH = 500;
+let lastFrameTime = 0;
+
+function resizeCanvas() {
+    const wrapper = document.getElementById('canvas-wrapper');
+    if (!wrapper) return;
+    const rect = wrapper.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvasW = rect.width;
+    canvasH = rect.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (GameState.isRunning) {
+        if (GameState.mode === 'shooter') ShooterGame.onResize();
+        else if (GameState.mode === 'tetris') TetrisGame.onResize();
+        else if (GameState.mode === 'pacman') PacmanGame.onResize();
+    }
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+function gameLoop(now) {
+    if (!GameState.isRunning) return;
+    const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+    lastFrameTime = now;
+
+    if (!GameState.isPaused) {
+        if (GameState.mode === 'shooter') {
+            ShooterGame.update(dt);
+            ShooterGame.draw();
+        } else if (GameState.mode === 'tetris') {
+            TetrisGame.update(dt);
+            TetrisGame.draw();
+        } else if (GameState.mode === 'pacman') {
+            PacmanGame.update(dt);
+            PacmanGame.draw();
+        }
+    }
+
+    GameState.animFrameId = requestAnimationFrame(gameLoop);
+}
+
+/**
+ * ============================================================================
+ * 6. 미니게임 1: 우주 비행기 슈팅 모드 (ShooterGame)
+ * ============================================================================
+ */
+const ShooterGame = {
+    shipX: 0,
+    shipY: 0,
+    meteors: [],
+    lasers: [],
+    particles: [],
+    stars: [],
+    isDragging: false,
+
+    init() {
+        this.shipX = canvasW / 2;
+        this.shipY = canvasH - 55;
+        this.meteors = [];
+        this.lasers = [];
+        this.particles = [];
+
+        this.stars = Array.from({ length: 45 }, () => ({
+            x: Math.random() * canvasW,
+            y: Math.random() * canvasH,
+            size: Math.random() * 2.5 + 1,
+            speed: Math.random() * 40 + 20
+        }));
+    },
+
+    onResize() {
+        this.shipY = canvasH - 55;
+        this.shipX = Math.max(40, Math.min(canvasW - 40, this.shipX));
+        if (this.meteors.length === 4) {
+            const laneW = canvasW / 4;
+            this.meteors.forEach((m, i) => {
+                m.x = laneW * i + laneW / 2;
+            });
+        }
+    },
+
+    spawnWave(prob) {
+        this.meteors = [];
+        const laneW = canvasW / 4;
+        const speedMap = { easy: 38, normal: 58, hard: 82 };
+        const baseSpeed = speedMap[GameState.difficulty];
+        const colors = ['#f43f5e', '#0ea5e9', '#10b981', '#f59e0b'];
+
+        prob.choices.forEach((num, idx) => {
+            this.meteors.push({
+                x: laneW * idx + laneW / 2,
+                y: -45 - (idx % 2) * 20,
+                radius: Math.min(laneW * 0.36, 44),
+                value: num,
+                isAnswer: num === prob.answer,
+                speed: baseSpeed,
+                color: colors[idx],
+                wobble: Math.random() * Math.PI * 2
+            });
+        });
+    },
+
+    fireAtNumber(num) {
+        const target = this.meteors.find(m => m.value === num);
+        if (target) {
+            this.shipX = target.x;
+        }
+        this.shootLaser(num);
+    },
+
+    shootLaser(forcedValue = null) {
+        SoundManager.playShoot();
+        this.lasers.push({
+            x: this.shipX,
+            y: this.shipY - 30,
+            speed: 750,
+            forcedValue: forcedValue
+        });
+    },
+
+    createExplosion(x, y, color) {
+        for (let i = 0; i < 18; i++) {
+            const angle = (Math.PI * 2 * i) / 18;
+            const speed = Math.random() * 140 + 60;
+            this.particles.push({
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 0.5,
+                color
+            });
+        }
+    },
+
+    update(dt) {
+        this.stars.forEach(s => {
+            s.y += s.speed * dt;
+            if (s.y > canvasH) {
+                s.y = 0;
+                s.x = Math.random() * canvasW;
+            }
+        });
+
+        let reachedBottom = false;
+        for (let i = this.meteors.length - 1; i >= 0; i--) {
+            const m = this.meteors[i];
+            m.y += m.speed * dt;
+            m.wobble += dt * 3;
+            if (m.y > this.shipY - 15) {
+                reachedBottom = true;
+                break;
+            }
+        }
+
+        if (reachedBottom && this.meteors.length > 0) {
+            this.meteors = [];
+            registerWrongAnswer('시간 초과');
+            if (GameState.lives > 0) nextProblem();
+            return;
+        }
+
+        for (let i = this.lasers.length - 1; i >= 0; i--) {
+            const l = this.lasers[i];
+            l.y -= l.speed * dt;
+
+            let hit = false;
+            for (let j = this.meteors.length - 1; j >= 0; j--) {
+                const m = this.meteors[j];
+                const dist = Math.hypot(l.x - m.x, l.y - m.y);
+                if (dist < m.radius + 12) {
+                    hit = true;
+                    this.createExplosion(m.x, m.y, m.color);
+                    if (m.isAnswer) {
+                        this.meteors = [];
+                        registerCorrectAnswer(20);
+                        nextProblem();
+                    } else {
+                        this.meteors.splice(j, 1);
+                        registerWrongAnswer(m.value);
+                    }
+                    break;
+                }
+            }
+
+            if (hit || l.y < -20) {
+                this.lasers.splice(i, 1);
+            }
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= dt;
+            if (p.life <= 0) this.particles.splice(i, 1);
+        }
+    },
+
+    draw() {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvasH);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        ctx.fillStyle = '#ffffff';
+        this.stars.forEach(s => {
+            ctx.globalAlpha = 0.6;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 2;
+        for (let i = 1; i < 4; i++) {
+            const lx = (canvasW / 4) * i;
+            ctx.beginPath();
+            ctx.moveTo(lx, 0);
+            ctx.lineTo(lx, canvasH);
+            ctx.stroke();
+        }
+
+        this.meteors.forEach(m => {
+            ctx.save();
+            ctx.translate(m.x, m.y);
+
+            ctx.fillStyle = m.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, m.radius * 0.78, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#1e293b';
+            ctx.font = `bold ${Math.floor(m.radius * 0.9)}px Fredoka, Jua, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(m.value, 0, 2);
+            ctx.restore();
+        });
+
+        this.lasers.forEach(l => {
+            ctx.fillStyle = '#fde047';
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.roundRect(l.x - 5, l.y - 18, 10, 32, 5);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        });
+
+        ctx.save();
+        ctx.translate(this.shipX, this.shipY);
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.moveTo(-12, 22);
+        ctx.lineTo(0, 36 + Math.random() * 8);
+        ctx.lineTo(12, 22);
+        ctx.fill();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(-34, 22);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(34, 22);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 16, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, -2, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        this.particles.forEach(p => {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = Math.max(0, p.life * 2);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+    }
+};
+
+/**
+ * ============================================================================
+ * 7. 미니게임 2: 숫자 블록 테트리스 모드 (TetrisGame)
+ * ============================================================================
+ */
+const TetrisGame = {
+    cols: 6,
+    rows: 8,
+    grid: [],
+    activeBlock: null,
+    clearEffectTimer: 0,
+    clearedRowY: 0,
+
+    init() {
+        this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+        this.buildBaseRow();
+        this.clearEffectTimer = 0;
+    },
+
+    buildBaseRow() {
+        const colors = ['#38bdf8', '#a855f7', '#ec4899', '#10b981', '#f59e0b'];
+        const gapCol = Math.floor(Math.random() * 2) + 2;
+        const bottomRow = this.rows - 1;
+        for (let c = 0; c < this.cols; c++) {
+            if (c !== gapCol && c !== gapCol + 1) {
+                this.grid[bottomRow][c] = colors[c % colors.length];
+            } else {
+                this.grid[bottomRow][c] = null;
+            }
+        }
+    },
+
+    onResize() {},
+
+    spawnBlock(prob) {
+        const speedMap = { easy: 0.75, normal: 1.15, hard: 1.65 };
+        this.activeBlock = {
+            y: 0,
+            speed: speedMap[GameState.difficulty],
+            text: prob.text.replace(' = ?', ''),
+            answer: prob.answer
+        };
+    },
+
+    checkAnswer(selectedNum) {
+        if (!this.activeBlock) return;
+        if (selectedNum === this.activeBlock.answer) {
+            const cellH = canvasH / this.rows;
+            this.clearedRowY = (this.rows - 1) * cellH;
+            this.clearEffectTimer = 0.45;
+            this.buildBaseRow();
+            registerCorrectAnswer(30);
+            nextProblem();
+        } else {
+            this.stackPenaltyBlock();
+            registerWrongAnswer(selectedNum);
+        }
+    },
+
+    stackPenaltyBlock() {
+        for (let r = this.rows - 2; r >= 0; r--) {
+            if (this.grid[r].every(cell => cell === null)) {
+                for (let c = 0; c < this.cols; c++) {
+                    this.grid[r][c] = '#64748b';
+                }
+                if (r <= 1) {
+                    this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+                    this.buildBaseRow();
+                }
+                break;
+            }
+        }
+    },
+
+    update(dt) {
+        if (this.clearEffectTimer > 0) {
+            this.clearEffectTimer -= dt;
+        }
+
+        if (!this.activeBlock) return;
+        this.activeBlock.y += this.activeBlock.speed * dt;
+
+        let maxRow = this.rows - 1;
+        for (let r = 1; r < this.rows; r++) {
+            if (this.grid[r].some(cell => cell !== null)) {
+                maxRow = r;
+                break;
+            }
+        }
+
+        if (this.activeBlock.y >= maxRow - 1) {
+            this.stackPenaltyBlock();
+            registerWrongAnswer('바닥 충돌');
+            if (GameState.lives > 0) nextProblem();
+        }
+    },
+
+    draw() {
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        const cellW = canvasW / this.cols;
+        const cellH = canvasH / this.rows;
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        for (let r = 0; r <= this.rows; r++) {
+            ctx.beginPath();
+            ctx.moveTo(0, r * cellH);
+            ctx.lineTo(canvasW, r * cellH);
+            ctx.stroke();
+        }
+        for (let c = 0; c <= this.cols; c++) {
+            ctx.beginPath();
+            ctx.moveTo(c * cellW, 0);
+            ctx.lineTo(c * cellW, canvasH);
+            ctx.stroke();
+        }
+
+        for (let r = 0; r < this.rows; r++) {
+            for (let c = 0; c < this.cols; c++) {
+                const color = this.grid[r][c];
+                if (color) {
+                    this.drawSingleBlock(c * cellW + 3, r * cellH + 3, cellW - 6, cellH - 6, color);
+                }
+            }
+        }
+
+        if (this.clearEffectTimer > 0) {
+            ctx.fillStyle = `rgba(253, 224, 71, ${this.clearEffectTimer * 1.8})`;
+            ctx.fillRect(0, this.clearedRowY, canvasW, cellH);
+        }
+
+        if (this.activeBlock) {
+            const bx = cellW * 1.2;
+            const bw = cellW * 3.6;
+            const by = this.activeBlock.y * cellH;
+            const bh = cellH * 1.15;
+
+            ctx.save();
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1e1b4b';
+            ctx.font = `bold ${Math.min(bh * 0.55, 34)}px Fredoka, Jua, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(this.activeBlock.text, bx + bw / 2, by + bh / 2 + 2);
+            ctx.restore();
+        }
+    },
+
+    drawSingleBlock(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 8);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(x + 4, y + 4, w - 8, 6);
+    }
+};
+
+/**
+ * ============================================================================
+ * 8. 미니게임 3: 수학 팩맨 미로 모드 (PacmanGame)
+ * ============================================================================
+ */
+const PacmanGame = {
+    mapTemplate: [
+        [1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,1,0,0,0,0,1],
+        [1,0,1,1,0,0,0,1,1,0,1],
+        [1,0,0,0,0,0,0,0,0,0,1],
+        [1,0,1,1,0,0,0,1,1,0,1],
+        [1,0,0,0,0,1,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    rows: 7,
+    cols: 11,
+    pac: { x: 5, y: 3, dirX: 0, dirY: 0, nextDirX: 0, nextDirY: 0, mouth: 0 },
+    ghost: { x: 1, y: 1, dirX: 1, dirY: 0, moveTimer: 0 },
+    items: [],
+    invincibleTimer: 0,
+
+    init() {
+        this.resetPositions();
+        this.invincibleTimer = 1.5;
+    },
+
+    resetPositions() {
+        this.pac = { x: 5, y: 3, dirX: 0, dirY: 0, nextDirX: 0, nextDirY: 0, mouth: 0 };
+        this.ghost = { x: 1, y: 1, dirX: 1, dirY: 0, moveTimer: 0 };
+    },
+
+    onResize() {},
+
+    spawnItems(prob) {
+        this.items = [];
+        const corners = [
+            { x: 1, y: 1 },
+            { x: 9, y: 1 },
+            { x: 1, y: 5 },
+            { x: 9, y: 5 }
+        ];
+
+        corners.sort(() => Math.random() - 0.5);
+
+        prob.choices.forEach((num, idx) => {
+            this.items.push({
+                x: corners[idx].x,
+                y: corners[idx].y,
+                value: num,
+                isAnswer: num === prob.answer
+            });
+        });
+
+        this.ghost.x = this.pac.x < 5 ? 9 : 1;
+        this.ghost.y = this.pac.y < 3 ? 5 : 1;
+        this.invincibleTimer = 1.2;
+    },
+
+    canMove(gx, gy) {
+        const rx = Math.round(gx);
+        const ry = Math.round(gy);
+        if (ry < 0 || ry >= this.rows || rx < 0 || rx >= this.cols) return false;
+        return this.mapTemplate[ry][rx] === 0;
+    },
+
+    update(dt) {
+        if (this.invincibleTimer > 0) this.invincibleTimer -= dt;
+        this.pac.mouth += dt * 10;
+
+        const speed = 4.6;
+        const centerX = Math.round(this.pac.x);
+        const centerY = Math.round(this.pac.y);
+        const distToCenter = Math.hypot(this.pac.x - centerX, this.pac.y - centerY);
+
+        if (distToCenter < 0.15) {
+            if (this.pac.nextDirX !== 0 || this.pac.nextDirY !== 0) {
+                if (this.canMove(centerX + this.pac.nextDirX, centerY + this.pac.nextDirY)) {
+                    this.pac.x = centerX;
+                    this.pac.y = centerY;
+                    this.pac.dirX = this.pac.nextDirX;
+                    this.pac.dirY = this.pac.nextDirY;
+                }
+            }
+            if (!this.canMove(centerX + this.pac.dirX, centerY + this.pac.dirY)) {
+                this.pac.x = centerX;
+                this.pac.y = centerY;
+                this.pac.dirX = 0;
+                this.pac.dirY = 0;
+            }
+        }
+
+        this.pac.x += this.pac.dirX * speed * dt;
+        this.pac.y += this.pac.dirY * speed * dt;
+
+        for (let i = this.items.length - 1; i >= 0; i--) {
+            const item = this.items[i];
+            if (Math.hypot(this.pac.x - item.x, this.pac.y - item.y) < 0.55) {
+                if (item.isAnswer) {
+                    this.items = [];
+                    registerCorrectAnswer(40);
+                    nextProblem();
+                    return;
+                } else {
+                    this.items.splice(i, 1);
+                    registerWrongAnswer(item.value);
+                    if (GameState.lives <= 0) return;
+                }
+            }
+        }
+
+        const ghostSpeedMap = { easy: 1.6, normal: 2.3, hard: 3.1 };
+        const gSpeed = ghostSpeedMap[GameState.difficulty];
+        const gCenterX = Math.round(this.ghost.x);
+        const gCenterY = Math.round(this.ghost.y);
+
+        if (Math.hypot(this.ghost.x - gCenterX, this.ghost.y - gCenterY) < 0.1) {
+            this.ghost.x = gCenterX;
+            this.ghost.y = gCenterY;
+            const dirs = [
+                { dx: 1, dy: 0 }, { dx: -1, dy: 0 },
+                { dx: 0, dy: 1 }, { dx: 0, dy: -1 }
+            ].filter(d =>
+                this.canMove(gCenterX + d.dx, gCenterY + d.dy) &&
+                !(d.dx === -this.ghost.dirX && d.dy === -this.ghost.dirY)
+            );
+
+            if (dirs.length > 0) {
+                if (Math.random() < 0.6) {
+                    dirs.sort((a, b) => {
+                        const da = Math.hypot((gCenterX + a.dx) - this.pac.x, (gCenterY + a.dy) - this.pac.y);
+                        const db = Math.hypot((gCenterX + b.dx) - this.pac.x, (gCenterY + b.dy) - this.pac.y);
+                        return da - db;
+                    });
+                    this.ghost.dirX = dirs[0].dx;
+                    this.ghost.dirY = dirs[0].dy;
+                } else {
+                    const pick = dirs[Math.floor(Math.random() * dirs.length)];
+                    this.ghost.dirX = pick.dx;
+                    this.ghost.dirY = pick.dy;
+                }
+            } else {
+                this.ghost.dirX = -this.ghost.dirX;
+                this.ghost.dirY = -this.ghost.dirY;
+            }
+        }
+
+        this.ghost.x += this.ghost.dirX * gSpeed * dt;
+        this.ghost.y += this.ghost.dirY * gSpeed * dt;
+
+        if (this.invincibleTimer <= 0 && Math.hypot(this.pac.x - this.ghost.x, this.pac.y - this.ghost.y) < 0.55) {
+            this.invincibleTimer = 2.0;
+            this.resetPositions();
+            registerWrongAnswer('유령 충돌');
+        }
+    },
+
+    draw() {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        const cellW = canvasW / this.cols;
+        const cellH = canvasH / this.rows;
+        const radius = Math.min(cellW, cellH) * 0.38;
+
+        for (let r = 0; r < this.rows; r++) {
+            for (let c = 0; c < this.cols; c++) {
+                if (this.mapTemplate[r][c] === 1) {
+                    ctx.fillStyle = '#2563eb';
+                    ctx.strokeStyle = '#60a5fa';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(c * cellW + 2, r * cellH + 2, cellW - 4, cellH - 4, 8);
+                    ctx.fill();
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                    ctx.beginPath();
+                    ctx.arc(c * cellW + cellW / 2, r * cellH + cellH / 2, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        this.items.forEach(item => {
+            const ix = item.x * cellW + cellW / 2;
+            const iy = item.y * cellH + cellH / 2;
+
+            ctx.fillStyle = '#10b981';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(ix, iy, radius * 1.05, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.floor(radius * 1.1)}px Fredoka, Jua, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(item.value, ix, iy + 2);
+        });
+
+        const px = this.pac.x * cellW + cellW / 2;
+        const py = this.pac.y * cellH + cellH / 2;
+        let angle = 0;
+        if (this.pac.dirX === -1) angle = Math.PI;
+        else if (this.pac.dirY === 1) angle = Math.PI / 2;
+        else if (this.pac.dirY === -1) angle = -Math.PI / 2;
+
+        const mouthOpen = Math.abs(Math.sin(this.pac.mouth)) * 0.35 + 0.05;
+
+        ctx.save();
+        if (this.invincibleTimer > 0 && Math.floor(this.invincibleTimer * 10) % 2 === 0) {
+            ctx.globalAlpha = 0.5;
+        }
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, mouthOpen, Math.PI * 2 - mouthOpen);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        const gx = this.ghost.x * cellW + cellW / 2;
+        const gy = this.ghost.y * cellH + cellH / 2;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(0, -2, radius * 0.9, Math.PI, 0);
+        ctx.lineTo(radius * 0.9, radius * 0.85);
+        ctx.lineTo(0, radius * 0.55);
+        ctx.lineTo(-radius * 0.9, radius * 0.85);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-radius * 0.32, -3, radius * 0.25, 0, Math.PI * 2);
+        ctx.arc(radius * 0.32, -3, radius * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-radius * 0.32, -3, radius * 0.12, 0, Math.PI * 2);
+        ctx.arc(radius * 0.32, -3, radius * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+};
+
+function setPacmanDir(dx, dy) {
+    SoundManager.init();
+    PacmanGame.pac.nextDirX = dx;
+    PacmanGame.pac.nextDirY = dy;
+}
+
+/**
+ * ============================================================================
+ * 9. 태블릿 터치(드래그 / 스와이프) 및 키보드 입력 통합 처리
+ * ============================================================================
+ */
+let touchStartX = 0;
+let touchStartY = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+    if (!GameState.isRunning || GameState.isPaused) return;
+    SoundManager.init();
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    touchStartX = x;
+    touchStartY = y;
+
+    if (GameState.mode === 'shooter') {
+        ShooterGame.isDragging = true;
+        ShooterGame.shipX = Math.max(35, Math.min(canvasW - 35, x));
+        ShooterGame.shootLaser();
+    }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+    if (!GameState.isRunning || GameState.isPaused) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (GameState.mode === 'shooter' && ShooterGame.isDragging) {
+        ShooterGame.shipX = Math.max(35, Math.min(canvasW - 35, x));
+    } else if (GameState.mode === 'pacman' && touchStartX !== 0) {
+        const dx = x - touchStartX;
+        const dy = y - touchStartY;
+        if (Math.hypot(dx, dy) > 22) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+                setPacmanDir(dx > 0 ? 1 : -1, 0);
+            } else {
+                setPacmanDir(0, dy > 0 ? 1 : -1);
+            }
+            touchStartX = x;
+            touchStartY = y;
+        }
+    }
+});
+
+window.addEventListener('pointerup', () => {
+    ShooterGame.isDragging = false;
+    touchStartX = 0;
+    touchStartY = 0;
+});
+
+window.addEventListener('keydown', (e) => {
+    if (!GameState.isRunning || GameState.isPaused) return;
+    if (GameState.mode === 'pacman') {
+        if (e.key === 'ArrowUp') setPacmanDir(0, -1);
+        else if (e.key === 'ArrowDown') setPacmanDir(0, 1);
+        else if (e.key === 'ArrowLeft') setPacmanDir(-1, 0);
+        else if (e.key === 'ArrowRight') setPacmanDir(1, 0);
+    } else if (GameState.mode === 'shooter') {
+        if (e.key === 'ArrowLeft') ShooterGame.shipX = Math.max(35, ShooterGame.shipX - 40);
+        else if (e.key === 'ArrowRight') ShooterGame.shipX = Math.min(canvasW - 35, ShooterGame.shipX + 40);
+        else if (e.key === ' ') ShooterGame.shootLaser();
+    }
+});
+</script>
+</body>
+</html>
